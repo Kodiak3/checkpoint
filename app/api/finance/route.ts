@@ -1,4 +1,5 @@
-import { getFinanceSnapshot, importCsv, isIsoDate, reconcileBalance, recordTransaction, saveCommitment, toggleBill, updateNextPayDate, type CsvRecord } from "../../../lib/finance";
+import { getFinanceSnapshot, importCsv, isIsoDate, reconcileBalance, recordTransaction, saveCommitment, toggleBill, updateNextPayDate } from "../../../lib/finance";
+import { validateCsvRecords } from "../../../lib/finance-rules";
 
 export const runtime = "edge";
 
@@ -34,14 +35,15 @@ export async function POST(request: Request) {
       const nextPayDate = String(body.nextPayDate ?? ""); if (nextPayDate && !isIsoDate(nextPayDate)) return Response.json({ error: "Enter a valid pay date." }, { status: 400 }); return Response.json(await updateNextPayDate(nextPayDate || null));
     }
     if (action === "csv-preview" || action === "csv-commit") {
-      const raw = Array.isArray(body.records) ? body.records.slice(0, 2000) : [];
-      const records: CsvRecord[] = raw.map((item) => { const row = item as Record<string, unknown>; return { date: String(row.date ?? "").trim(), amountPence: Number(row.amountPence), description: String(row.description ?? "").trim().slice(0, 240) }; }).filter((row) => /^\d{1,2}\/\d{1,2}\/\d{4}$/.test(row.date) && Number.isInteger(row.amountPence) && row.amountPence !== 0 && Math.abs(row.amountPence) <= 100_000_000 && row.description.length > 0);
-      if (!records.length) return Response.json({ error: "No valid bank transactions were found." }, { status: 400 });
+      let records;
+      try { records = validateCsvRecords(body.records); }
+      catch (error) { return Response.json({ error: error instanceof Error ? error.message : "Invalid CSV records." }, { status: 400 }); }
       return Response.json(await importCsv(records, action === "csv-commit"));
     }
     return Response.json({ error: "Unsupported action." }, { status: 400 });
   } catch (error) {
     console.error("finance POST failed", error);
+    if (error instanceof Error && error.message === "Reverse the posting before changing a posted commitment's amount.") return Response.json({ error: error.message }, { status: 400 });
     const message = error instanceof Error && error.message === "Bill not found." ? error.message : "The update could not be saved. Your entered data is unchanged.";
     return Response.json({ error: message }, { status: error instanceof Error && error.message === "Bill not found." ? 404 : 500 });
   }

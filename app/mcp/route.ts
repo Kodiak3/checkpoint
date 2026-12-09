@@ -1,4 +1,5 @@
 import { getFinanceSnapshot, isIsoDate, recordTransaction, saveCommitment } from "../../lib/finance";
+import { isReservedCommitment } from "../../lib/finance-rules";
 
 export const runtime = "edge";
 
@@ -40,7 +41,7 @@ function error(message: string) { return { content: [{ type: "text", text: messa
 
 async function callTool(name: string, args: Record<string, unknown>) {
   if (name === "read_finance_checkpoint") {
-    const snapshot = await getFinanceSnapshot(); const reservedBills = snapshot.bills.filter((bill) => bill.active && bill.reserved); const reservedPence = reservedBills.reduce((sum, bill) => sum + bill.amountPence, 0);
+    const snapshot = await getFinanceSnapshot(); const reservedBills = snapshot.bills.filter(isReservedCommitment); const reservedPence = reservedBills.reduce((sum, bill) => sum + bill.amountPence, 0);
     return result({ today: new Date().toISOString().slice(0, 10), balancePence: snapshot.state.balancePence, reservedPence, safeToSpendPence: snapshot.state.balancePence - reservedPence, anchorDate: snapshot.state.anchorDate, nextPayDate: snapshot.state.nextPayDate, billsDue: reservedBills.map(({ id, name, amountPence, dueDate }) => ({ id, name, amountPence, dueDate })) });
   }
   if (name === "list_finance_commitments") {

@@ -27,6 +27,10 @@ The available balance is the confirmed bank position stored by the tracker. Manu
 
 A commitment can be marked as reserved. Reserved commitments do not alter the available balance; they are subtracted only when calculating safe to spend.
 
+Only active, unposted commitments count towards reserves. The dashboard and both MCP interfaces use the same rule.
+
+The monthly recurring baseline uses normal amounts: weekly charges � 52 � 12, monthly charges as entered, quarterly charges � 3, and yearly charges � 12. Inactive and one-off commitments are excluded; the total is rounded to the nearest penny.
+
 ```text
 safe to spend = available balance - active reserved commitments
 ```
@@ -36,6 +40,8 @@ safe to spend = available balance - active reserved commitments
 Marking a commitment as posted is an explicit accounting action. It deducts that commitment from the available balance, changes its status to posted, clears its reserve and writes an activity entry.
 
 Reversing a posted commitment performs the opposite movement and records that reversal.
+
+Reverse a posting before editing its amount. Posting, reversal, manual transactions and reconciliation save their balance and activity changes atomically.
 
 Dates never post commitments automatically.
 
@@ -49,12 +55,12 @@ Reconciliation aligns the tracker with a confirmed bank balance. The difference 
 
 The Overview tab provides the immediate financial position:
 
-- **Available balance** — the confirmed balance held by the tracker.
-- **Reserved** — the sum of active commitments still ring-fenced.
-- **Safe to spend** — the remaining amount after reserves.
-- **Spendable capacity** — safe to spend represented as a percentage of the available balance.
-- **Still due** — reserved commitments awaiting explicit posting.
-- **System readout** — recurring baseline, active planned total, next payday and recorded activity count.
+- **Available balance** - the confirmed balance held by the tracker.
+- **Reserved** - the sum of active commitments still ring-fenced.
+- **Safe to spend** - the remaining amount after reserves.
+- **Spendable capacity** - safe to spend represented as a percentage of the available balance.
+- **Still due** - reserved commitments awaiting explicit posting.
+- **System readout** - recurring baseline, active planned total, next payday and recorded activity count.
 
 The status strip displays the current date, next payday and balance anchor date.
 
@@ -156,6 +162,10 @@ Before committing an import, Checkpoint shows:
 - Net movement
 
 Duplicate detection uses a deterministic hash of the date, amount and normalised description. Re-importing the same records will not duplicate them.
+
+Dates with and without leading zeroes are treated as the same date, including records imported by earlier versions. Duplicates within one file are counted once. Commit summaries report only records actually inserted.
+
+Quoted commas, escaped quotes and multiline memos are supported. Imports require unique Date, Amount and Memo headers and valid calendar dates. Invalid rows, amounts with more than two decimal places, and files over 2,000 transactions are rejected before any transactions are written. Extra named columns are allowed and do not become part of the memo.
 
 CSV imports add transaction history but deliberately do not change the confirmed available balance. Reconcile after importing if the tracker must be aligned to a bank statement.
 
@@ -293,6 +303,7 @@ pnpm dev
 
 ```bash
 pnpm lint
+pnpm test
 pnpm build
 ```
 
